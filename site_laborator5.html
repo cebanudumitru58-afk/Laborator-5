@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lucrarea de laborator Nr. 5 — AJAX — Electricitate</title>
+  <link rel="stylesheet" href="style_laborator3(2).css">
+  <style>
+    /* ── Validare câmpuri ── */
+    .field-error {
+      color: #ff6b6b;
+      font-size: 13px;
+      margin-top: 3px;
+      display: none;
+    }
+    .field-error.visible { display: block; }
+
+    .calc-form input.invalid {
+      border-color: rgba(255,107,107,0.75) !important;
+      box-shadow: 0 0 8px rgba(255,107,107,0.25);
+    }
+    .calc-form input.valid {
+      border-color: rgba(127,219,255,0.65) !important;
+      box-shadow: 0 0 8px rgba(127,219,255,0.20);
+    }
+
+    /* ── Badge validare globală ── */
+    .validation-badge {
+      grid-column: 1 / -1;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+    }
+    .validation-badge.ok {
+      display: block;
+      background: rgba(127,219,255,0.10);
+      border: 1px solid rgba(127,219,255,0.40);
+      color: #7fdbff;
+    }
+    .validation-badge.fail {
+      display: block;
+      background: rgba(255,107,107,0.10);
+      border: 1px solid rgba(255,107,107,0.40);
+      color: #ff6b6b;
+    }
+
+    /* ── Tip box ── */
+    .tip {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255,209,102,0.10);
+      border: 1px solid rgba(255,209,102,0.35);
+      color: #ffe7b0;
+    }
+
+    /* ── Preview live ── */
+    .live-preview {
+      grid-column: 1 / -1;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(17,26,46,0.75);
+      border: 1px solid #2e3a5c;
+      font-family: "Courier New", monospace;
+      font-size: 14px;
+      color: #b9c7ff;
+      min-height: 42px;
+      transition: border-color 0.3s;
+    }
+
+    /* ── Rezultat AJAX ── */
+    .result-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid #2e3a5c;
+      background: rgba(17,26,46,0.55);
+      transition: all 0.4s ease;
+      min-height: 48px;
+    }
+    .result-box.success {
+      border-color: rgba(127,219,255,0.55);
+      background: rgba(127,219,255,0.08);
+    }
+    .result-box.error {
+      border-color: rgba(255,107,107,0.55);
+      background: rgba(255,107,107,0.08);
+    }
+    .result-box.loading {
+      border-color: rgba(255,209,102,0.45);
+      background: rgba(255,209,102,0.06);
+      color: #ffe7b0;
+    }
+
+    /* ── Spinner loading ── */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,209,102,0.3);
+      border-top-color: #ffd166;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Badge "AJAX" ── */
+    .ajax-badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(255,209,102,0.15);
+      border: 1px solid rgba(255,209,102,0.40);
+      color: #ffd166;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .server-badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(127,219,255,0.12);
+      border: 1px solid rgba(127,219,255,0.35);
+      color: #7fdbff;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    /* ── Istoric AJAX ── */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .history-row {
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(17,26,46,0.55);
+      border: 1px solid #2e3a5c;
+      font-family: "Courier New", monospace;
+      font-size: 13px;
+      color: #b9c7ff;
+      animation: fadeIn 0.4s ease;
+    }
+    .history-empty {
+      color: #4a5a7a;
+      font-style: italic;
+      font-size: 14px;
+      padding: 8px 0;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Buton refresh istoric ── */
+    .refresh-btn {
+      margin-top: 10px;
+      padding: 7px 14px;
+      border: 1px solid #2e3a5c;
+      border-radius: 8px;
+      background: rgba(17,26,46,0.55);
+      color: #7fdbff;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.2s;
+    }
+    .refresh-btn:hover {
+      background: rgba(127,219,255,0.10);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-inner">
+      <div class="logo">⚡</div>
+      <div class="title">
+        <h1>Electricitate</h1>
+        <p>Lucrarea de laborator Nr. 5 — Tema: AJAX</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+
+    <div class="sidebar">
+      <h2>Cuprins</h2>
+      <ul class="toc">
+        <li><a href="#definitie">1. Definiție</a></li>
+        <li><a href="#notiuni">2. Noțiuni de bază</a></li>
+        <li><a href="#formule">3. Formule uzuale</a></li>
+        <li><a href="#istorie">4. Istorie</a></li>
+        <li><a href="#tipuri">5. Tipuri</a></li>
+        <li><a href="#aplicatii">6. Aplicații</a></li>
+        <li><a href="#siguranta">7. Siguranță</a></li>
+        <li><a href="#calculator">8. Calculator AJAX</a></li>
+        <li><a href="#istoric">9. Istoric calcule</a></li>
+      </ul>
+      <div class="badge" style="margin-top:14px;">
+        <b>⚡ Lab. 5 — AJAX</b><br>
+        <span style="font-size:13px;color:#b9c7ff;">Fără reîncărcare pagină<br>Răspuns JSON de la server</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <div class="card" id="definitie">
+        <h2>1. Definiție</h2>
+        <p>
+          Electricitatea reprezintă ansamblul fenomenelor fizice asociate cu prezența și mișcarea
+          sarcinilor electrice. În practică, ea se manifestă ca <b>electricitate statică</b>
+          (sarcini acumulate) și <b>curent electric</b> (sarcini în mișcare).
+        </p>
+        <p class="hint">Exemplu: un balon frecat de păr se poate încărca electric și atrage obiecte ușoare.</p>
+      </div>
+
+      <div class="card" id="notiuni">
+        <h2>2. Noțiuni de bază</h2>
+        <div class="grid">
+          <div class="box"><h3>Sarcină electrică (Q)</h3><p>Proprietate a particulelor (electron/proton) ce produce interacțiuni electrice.</p></div>
+          <div class="box"><h3>Tensiune (U)</h3><p>Diferență de potențial ce "împinge" sarcinile să se miște într-un circuit.</p></div>
+          <div class="box"><h3>Curent (I)</h3><p>Fluxul sarcinilor electrice printr-un conductor (de ex. fir metalic).</p></div>
+          <div class="box"><h3>Rezistență (R)</h3><p>Opoziția materialului la trecerea curentului; depinde de material și geometrie.</p></div>
+        </div>
+        <div class="note"><b>Observație:</b> Pentru a exista curent electric, circuitul trebuie să fie închis.</div>
+      </div>
+
+      <div class="card" id="formule">
+        <h2>3. Formule uzuale</h2>
+        <ul class="list">
+          <li><b>Legea lui Ohm:</b> <span class="mono">U = R · I</span></li>
+          <li><b>Puterea electrică:</b> <span class="mono">P = U · I</span></li>
+          <li><b>Energia electrică:</b> <span class="mono">E = P · t</span></li>
+        </ul>
+        <div class="tip"><b>Sfat:</b> Dacă mărești tensiunea (U) la același R, curentul (I) crește.</div>
+      </div>
+
+      <div class="card" id="istorie">
+        <h2>4. Istorie (pe scurt)</h2>
+        <p>Observații asupra electricității au existat din Antichitate (electrizarea prin frecare). Secolul XIX a adus electromagnetismul, generatoarele și motoarele electrice, iar secolul XX — electrificarea pe scară largă și electronica modernă.</p>
+        <div class="two-col">
+          <div class="mini"><h3>DC (curent continuu)</h3><p>Circulă într-o singură direcție (ex.: baterii, acumulatori).</p></div>
+          <div class="mini"><h3>AC (curent alternativ)</h3><p>Își schimbă direcția periodic (ex.: rețeaua electrică de acasă).</p></div>
+        </div>
+      </div>
+
+      <div class="card" id="tipuri">
+        <h2>5. Tipuri</h2>
+        <p><b>Electricitatea statică</b> apare când sarcinile se acumulează pe suprafața unui corp. <b>Curentul electric</b> reprezintă mișcarea ordonată a sarcinilor într-un conductor.</p>
+        <div class="table-like">
+          <div class="row head">
+            <div class="cell"><b>Categoria</b></div>
+            <div class="cell"><b>Exemple</b></div>
+            <div class="cell"><b>Caracteristică</b></div>
+          </div>
+          <div class="row"><div class="cell">Conductori</div><div class="cell">Cupru, aluminiu</div><div class="cell">Permit trecerea ușoară a curentului</div></div>
+          <div class="row"><div class="cell">Izolatori</div><div class="cell">Plastic, cauciuc</div><div class="cell">Îngreunează trecerea curentului</div></div>
+          <div class="row"><div class="cell">Semiconductori</div><div class="cell">Siliciu</div><div class="cell">Baza electronicii moderne</div></div>
+        </div>
+      </div>
+
+      <div class="card" id="aplicatii">
+        <h2>6. Aplicații</h2>
+        <p>Electricitatea este folosită zilnic în iluminat, electrocasnice, industrie, transport electric, medicină și tehnologiile informației.</p>
+        <div class="pill-row">
+          <div class="pill">💡 Iluminat</div>
+          <div class="pill">🏭 Industrie</div>
+          <div class="pill">🚆 Transport</div>
+          <div class="pill">🧪 Medicină</div>
+          <div class="pill">💻 IT</div>
+        </div>
+      </div>
+
+      <div class="card" id="siguranta">
+        <h2>7. Siguranță</h2>
+        <ol class="list">
+          <li>Nu atinge prize sau cabluri cu mâinile ude.</li>
+          <li>Nu folosi cabluri deteriorate.</li>
+          <li>Deconectează aparatele înainte de reparare.</li>
+          <li>Folosește protecții (siguranțe) și împământare.</li>
+        </ol>
+        <div class="warning"><b>Atenție:</b> Curentul electric poate fi periculos. Respectă regulile de siguranță.</div>
+        <p class="backtop"><a href="#top">⬆ Înapoi sus</a></p>
+      </div>
+
+      <!-- ===== CALCULATOR AJAX ===== -->
+      <div class="card" id="calculator">
+        <h2>
+          8. Calculator electric
+          <span class="ajax-badge">⚡ AJAX</span>
+          <span class="server-badge">🖥️ CGI Python</span>
+        </h2>
+        <p class="hint">
+          Datele sunt validate în browser, trimise la server prin <b>XMLHttpRequest (AJAX)</b>
+          și rezultatul apare <b>fără reîncărcarea paginii</b>.
+        </p>
+
+        <!-- Formularul NU mai are action/method — AJAX preia controlul -->
+        <div class="calc-form" id="calcForm">
+
+          <label for="u">Tensiune U (V):</label>
+          <div>
+            <input type="number" id="u" name="u" placeholder="Ex: 220"
+                   min="0" step="any" oninput="valideazaCamp('u'); previewLive()">
+            <div class="field-error" id="err-u">⚠️ Introduceți o tensiune validă (≥ 0).</div>
+          </div>
+
+          <label for="r">Rezistență R (Ω):</label>
+          <div>
+            <input type="number" id="r" name="r" placeholder="Ex: 100"
+                   min="0.0001" step="any" oninput="valideazaCamp('r'); previewLive()">
+            <div class="field-error" id="err-r">⚠️ Introduceți o rezistență validă (> 0).</div>
+          </div>
+
+          <!-- Preview live -->
+          <div class="live-preview" id="livePreview">
+            Completează câmpurile pentru a vedea o previzualizare...
+          </div>
+
+          <!-- Badge validare -->
+          <div class="validation-badge" id="validBadge"></div>
+
+          <!-- Butoane -->
+          <button type="button" onclick="trimiteAjax()">
+            ⚡ Calculează &amp; Trimite (AJAX)
+          </button>
+          <button type="button" onclick="reseteazaFormular()" class="secondary-btn">
+            🔄 Resetează
+          </button>
+        </div>
+
+        <!-- Rezultatul apare AICI fără reload -->
+        <div id="rezultatAjax" class="result-box">
+          Rezultatul va apărea aici după calcul...
+        </div>
+
+
+
+      <!-- ===== ISTORIC AJAX ===== -->
+      <div class="card" id="istoric">
+        <h2>9. Istoric calcule <span class="ajax-badge">⚡ Live AJAX</span></h2>
+        <p class="hint">
+          Ultimele calcule salvate pe server — se actualizează automat după fiecare calcul
+          și manual prin butonul de mai jos.
+        </p>
+        <div id="istoricList" class="history-list">
+          <div class="history-empty">Niciun calcul salvat încă. Folosește calculatorul de mai sus.</div>
+        </div>
+        <button class="refresh-btn" onclick="incarcaIstoric()">
+          🔄 Actualizează istoricul
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== JAVASCRIPT: Validare + AJAX ===== -->
+  <script>
+
+  /* ──────────────────────────────────────────
+     1. VALIDARE CÂMPURI (cu JS)
+  ────────────────────────────────────────── */
+  function valideazaCamp(id) {
+    const input = document.getElementById(id);
+    const errEl = document.getElementById('err-' + id);
+    const val = parseFloat(input.value);
+    let valid = false;
+
+    if (input.value.trim() === '') {
+      input.classList.remove('valid', 'invalid');
+      errEl.classList.remove('visible');
+      return false;
+    }
+
+    if (id === 'u') {
+      valid = !isNaN(val) && val >= 0;
+      errEl.textContent = '⚠️ Tensiunea trebuie să fie un număr ≥ 0.';
+    } else if (id === 'r') {
+      valid = !isNaN(val) && val > 0;
+      errEl.textContent = '⚠️ Rezistența trebuie să fie un număr > 0.';
+    }
+
+    if (valid) {
+      input.classList.add('valid');
+      input.classList.remove('invalid');
+      errEl.classList.remove('visible');
+    } else {
+      input.classList.add('invalid');
+      input.classList.remove('valid');
+      errEl.classList.add('visible');
+    }
+    return valid;
+  }
+
+  /* ──────────────────────────────────────────
+     2. PREVIEW LIVE (calcul în browser)
+  ────────────────────────────────────────── */
+  function previewLive() {
+    const u = parseFloat(document.getElementById('u').value);
+    const r = parseFloat(document.getElementById('r').value);
+    const preview = document.getElementById('livePreview');
+
+    if (!isNaN(u) && !isNaN(r) && r > 0 && u >= 0) {
+      const i = u / r;
+      const p = u * i;
+      preview.innerHTML =
+        `🔍 <b>Preview:</b> I = ${u} / ${r} = <b>${i.toFixed(4)} A</b> &nbsp;|&nbsp; P = <b>${p.toFixed(4)} W</b>`;
+      preview.style.borderColor = 'rgba(127,219,255,0.45)';
+    } else {
+      preview.textContent = 'Completează ambele câmpuri corect pentru previzualizare...';
+      preview.style.borderColor = '#2e3a5c';
+    }
+  }
+
+  /* ──────────────────────────────────────────
+     3. RESETARE FORMULAR
+  ────────────────────────────────────────── */
+  function reseteazaFormular() {
+    document.getElementById('u').value = '';
+    document.getElementById('r').value = '';
+    ['u', 'r'].forEach(id => {
+      document.getElementById(id).classList.remove('valid', 'invalid');
+      document.getElementById('err-' + id).classList.remove('visible');
+    });
+    document.getElementById('livePreview').textContent = 'Completează câmpurile pentru a vedea o previzualizare...';
+    document.getElementById('livePreview').style.borderColor = '#2e3a5c';
+    const badge = document.getElementById('validBadge');
+    badge.textContent = '';
+    badge.className = 'validation-badge';
+    const rez = document.getElementById('rezultatAjax');
+    rez.textContent = 'Rezultatul va apărea aici după calcul...';
+    rez.className = 'result-box';
+  }
+
+  /* ──────────────────────────────────────────
+     4. AJAX — TRIMITE DATE LA SERVER
+     Folosește XMLHttpRequest (nu fetch)
+  ────────────────────────────────────────── */
+  function trimiteAjax() {
+    // Validare înainte de a trimite
+    const okU = valideazaCamp('u');
+    const okR = valideazaCamp('r');
+    const badge = document.getElementById('validBadge');
+
+    const uGol = document.getElementById('u').value.trim() === '';
+    const rGol = document.getElementById('r').value.trim() === '';
+
+    if (uGol) {
+      document.getElementById('u').classList.add('invalid');
+      document.getElementById('err-u').textContent = '⚠️ Câmpul Tensiune este obligatoriu.';
+      document.getElementById('err-u').classList.add('visible');
+    }
+    if (rGol) {
+      document.getElementById('r').classList.add('invalid');
+      document.getElementById('err-r').textContent = '⚠️ Câmpul Rezistență este obligatoriu.';
+      document.getElementById('err-r').classList.add('visible');
+    }
+
+    if (!okU || !okR || uGol || rGol) {
+      badge.textContent = '❌ Corectează câmpurile marcate cu roșu.';
+      badge.className = 'validation-badge fail';
+      return; // Oprire — NU se face cererea AJAX
+    }
+
+    badge.textContent = '✅ Date valide — se trimite la server...';
+    badge.className = 'validation-badge ok';
+
+    // ── Arată indicator loading ──
+    const rezultat = document.getElementById('rezultatAjax');
+    rezultat.className = 'result-box loading';
+    rezultat.innerHTML = '<span class="spinner"></span> Se procesează pe server...';
+
+    // ── Pregătire date POST ──
+    const u = document.getElementById('u').value;
+    const r = document.getElementById('r').value;
+    const params = 'u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r);
+
+    // ── Creare obiect XMLHttpRequest ──
+    const xhr = new XMLHttpRequest();
+
+    // ── Configurare cerere: POST la scriptul CGI ──
+    xhr.open('POST', 'cgi-bin/calculator.py', true); // true = asincron
+
+    // ── Header necesar pentru POST cu parametri ──
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+
+    // ── Callback: ce facem când serverul răspunde ──
+    xhr.onreadystatechange = function() {
+      // readyState 4 = răspuns complet primit
+      if (xhr.readyState === 4) {
+        if (xhr.status === 200) {
+          // Parseaza JSON-ul primit de la server
+          try {
+            const data = JSON.parse(xhr.responseText);
+            afiseazaRezultat(data);
+            if (data.istoric) {
+              afiseazaIstoric(data.istoric);
+            }
+          } catch (e) {
+            rezultat.className = 'result-box error';
+            rezultat.innerHTML = '⚠️ Eroare la parsarea răspunsului de la server.';
+          }
+        } else {
+          // Eroare HTTP (404, 500 etc.)
+          rezultat.className = 'result-box error';
+          rezultat.innerHTML = '⚠️ Eroare server: ' + xhr.status +
+            '. Verifică că serverul CGI este pornit.';
+        }
+      }
+    };
+
+    // ── Trimite cererea cu datele ──
+    xhr.send(params);
+  }
+
+  /* ──────────────────────────────────────────
+     5. AFIȘARE REZULTAT (din JSON)
+  ────────────────────────────────────────── */
+  function afiseazaRezultat(data) {
+    const rezultat = document.getElementById('rezultatAjax');
+
+    if (data.status === 'eroare') {
+      rezultat.className = 'result-box error';
+      rezultat.innerHTML = '⚠️ ' + data.mesaj;
+      return;
+    }
+
+    rezultat.className = 'result-box success';
+    rezultat.innerHTML =
+      '✅ <b>Curentul electric:</b> ' + data.curent + ' A<br>' +
+      '⚡ <b>Puterea electrică:</b> ' + data.putere + ' W<br>' +
+      '📐 <b>Formula:</b> <code>I = U / R = ' +
+        data.tensiune + ' / ' + data.rezistenta + ' = ' + data.curent + ' A</code><br>' +
+      '<small style="color:#7fdbff;margin-top:6px;display:block;">' +
+        '✔ Date salvate pe server prin AJAX (fără reîncărcare pagină)</small>';
+  }
+
+  /* ──────────────────────────────────────────
+     6. AJAX — ÎNCARCĂ ISTORICUL DE LA SERVER
+  ────────────────────────────────────────── */
+  function incarcaIstoric() {
+    const lista = document.getElementById('istoricList');
+    lista.innerHTML = '<div class="history-empty"><span class="spinner"></span> Se încarcă...</div>';
+
+    // Cerere GET cu parametru action=istoric
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', 'cgi-bin/calculator.py?action=istoric', true);
+
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState === 4 && xhr.status === 200) {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          afiseazaIstoric(data.istoric || []);
+        } catch(e) {
+          lista.innerHTML = '<div class="history-empty">⚠️ Eroare la încărcarea istoricului.</div>';
+        }
+      }
+    };
+
+    xhr.send();
+  }
+
+  /* ──────────────────────────────────────────
+     7. AFIȘARE ISTORIC (din array JSON)
+  ────────────────────────────────────────── */
+  function afiseazaIstoric(calcule) {
+    const lista = document.getElementById('istoricList');
+
+    if (!calcule || calcule.length === 0) {
+      lista.innerHTML = '<div class="history-empty">Niciun calcul salvat încă.</div>';
+      return;
+    }
+
+    // Afișează cele mai recente primele
+    lista.innerHTML = calcule
+      .slice()
+      .reverse()
+      .map(linie => `<div class="history-row">${linie}</div>`)
+      .join('');
+  }
+
+  /* ──────────────────────────────────────────
+     8. ÎNCARCĂ ISTORICUL LA DESCHIDEREA PAGINII
+  ────────────────────────────────────────── */
+  window.addEventListener('load', function() {
+    incarcaIstoric();
+  });
+
+  </script>
+
+</body>
+</html>
